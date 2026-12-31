@@ -209,6 +209,11 @@ RUN set -eux; \
     "$CUOBJDUMP" --list-elf "${SO}" | grep -q 'sm_70'; \
     echo "vLLM sm_70 extension verified"
 
+# tini (statically linked, x86-64, v0.19.0) as PID 1: forwards signals and
+# reaps zombies. Copied from the build context so no apt source is needed.
+COPY tini /usr/bin/tini
+RUN chmod 0755 /usr/bin/tini && tini --version
+
 ARG VLLM_VERSION
 LABEL org.opencontainers.image.title="v100-vllm" \
       org.opencontainers.image.version="${VLLM_VERSION}" \
@@ -217,4 +222,6 @@ LABEL org.opencontainers.image.title="v100-vllm" \
       ai.vllm.gpu-arch="sm_70"
 
 EXPOSE 8000
-ENTRYPOINT ["vllm", "serve"]
+# ENTRYPOINT is tini only, with no default vllm command; pass the full command
+# at runtime, e.g. `docker run ... <image> vllm serve --model xxx --port 8000`.
+ENTRYPOINT ["tini", "--"]
